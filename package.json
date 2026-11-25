@@ -2,5 +2,8 @@
   "name": "trustevo-guide-landing",
   "private": true,
   "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test --test-concurrency=1" }
+  "scripts": {
+    "test": "node --test --test-concurrency=1",
+    "generate-45c-html": "node scripts/generate-45c-html.js"
+  }
 }

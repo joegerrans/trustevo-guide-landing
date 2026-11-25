@@ -2,6 +2,9 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "rewrites": [
+    { "source": "/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
+    { "source": "/access", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
+    { "source": "/access/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
     { "source": "/access", "destination": "/" },
     { "source": "/access/", "destination": "/" }
   ],
