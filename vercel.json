@@ -1,10 +1,14 @@
 {
   "outputDirectory": "public",
   "cleanUrls": true,
+  "routes": [
+    { "src": "^/$", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "dest": "/45c", "check": true },
+    { "src": "^/access/?$", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "dest": "/45c", "check": true }
+  ],
   "rewrites": [
-    { "source": "/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
-    { "source": "/access", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
-    { "source": "/access/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c.html" },
+    { "source": "/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c" },
+    { "source": "/access", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c" },
+    { "source": "/access/", "has": [{ "type": "host", "value": "guide-45c.trustevo.co.uk" }], "destination": "/45c" },
     { "source": "/access", "destination": "/" },
     { "source": "/access/", "destination": "/" }
   ],

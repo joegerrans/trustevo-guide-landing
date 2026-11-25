@@ -2,7 +2,7 @@
 
 One site with two routes. The guide is chosen by hostname: `guide-wtp.trustevo.co.uk` is The Wealth Turning Point, and `guide-45c.trustevo.co.uk` is The 45% Club. Any other hostname shows The Wealth Turning Point. A preview URL can show The 45% Club with `?g=45c`.
 
-Requests to `guide-45c.trustevo.co.uk` for `/` and `/access` are rewritten to `public/45c.html`, so the title, description, H1 and subtitle are The 45% Club before any JavaScript runs. `npm run generate-45c-html` builds that file from `public/index.html`, changing only those tags (plus the matching Open Graph and Twitter title and description) to the `TE_GUIDES['45c']` copy already in the page. `public/index.html` stays The Wealth Turning Point, so `guide-wtp.trustevo.co.uk` is unchanged, and the page script still selects the guide after JavaScript runs.
+Requests to `guide-45c.trustevo.co.uk` for `/` and `/access` are rewritten to `public/45c.html` (the clean path `/45c`, because clean URLs are on), so the title, description, H1 and subtitle are The 45% Club before any JavaScript runs. `npm run generate-45c-html` builds that file from `public/index.html`, changing only those tags (plus the matching Open Graph and Twitter title and description) to the `TE_GUIDES['45c']` copy already in the page. `public/index.html` stays The Wealth Turning Point, so `guide-wtp.trustevo.co.uk` is unchanged, and the page script still selects the guide after JavaScript runs.
 
 | URL | Who lands here | Step 1 heading |
 |---|---|---|
