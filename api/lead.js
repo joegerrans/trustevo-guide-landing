@@ -68,7 +68,9 @@ const F = {
   band: 'Self-Declared Band', consent: 'LP Consent', duplicate: 'Duplicate',
   // single line text (Airtable fldlPmH1zaMbjfbiu): email typed on /access when it differs
   // from the Meta form email. The typed email is also kept at the end of LP Consent.
-  lpEmail: 'LP Email'
+  lpEmail: 'LP Email',
+  // single line text: the name typed on the page. A matched record's Full Name is left unchanged.
+  lpName: 'LP Name'
 };
 // An /access visitor whose email doesn't match is linked to a Meta lead with the
 // exact same full name captured in the last NAME_MATCH_MINUTES.
@@ -317,8 +319,10 @@ function pendingPayload(b, email, consent, track) {
 function accessNewFields(pending, e164) {
   const t = pending.track || {};
   const source = accessCreateSource(t);
+  const fullName = joinName(pending.first, pending.last);
   const fields = {
-    [F.name]: joinName(pending.first, pending.last),
+    [F.name]: fullName,
+    [F.lpName]: fullName,
     [F.email]: pending.email,
     [F.status]: 'New',
     [F.campaign]: accessCampaign(pending.guide, t.campaign),
@@ -523,7 +527,9 @@ async function settleAccessPhone(pending, e164) {
   const hit = byPhone || await findByExactName(fullName);
   if (hit) {
     const storedEmail = hit.fields && hit.fields[F.email];
-    await write(hit.id, confirmOn(pending.consent, pending.email, storedEmail, e164));
+    const fields = confirmOn(pending.consent, pending.email, storedEmail, e164);
+    if (fullName) fields[F.lpName] = fullName;
+    await write(hit.id, fields);
     return hit.id;
   }
   const created = await write(null, accessNewFields(pending, e164));
@@ -621,18 +627,22 @@ async function handler(req, res) {
       }
       let created = false;
       if (rec) {
-        // Existing lead: keep its name, email, source and campaign, just add consent.
-        // A different typed email goes to LP Email. Email itself is never overwritten.
+        // Existing lead: keep Full Name, Email, source and campaign.
+        // The typed name goes to LP Name. A different typed email goes to LP Email.
         const storedEmail = rec.fields && rec.fields[F.email];
-        rec = await write(rec.id, typedEmailFields(consent, email, storedEmail));
+        const fields = typedEmailFields(consent, email, storedEmail);
+        const typedName = joinName(b.first, b.last);
+        if (typedName) fields[F.lpName] = typedName;
+        rec = await write(rec.id, fields);
       } else if (route === 'access') {
         const sig = signPending(pendingPayload(b, email, consent, t));
         await n8n({ step: 'start', guide: b.guide, route, created: false, recordId: null, email, first: b.first, last: b.last, track: t, sig });
         return res.json({ ok: true, recordId: null, sig });
       } else {
         created = true;
+        const typedName = joinName(b.first, b.last);
         const fields = {
-          [F.name]: joinName(b.first, b.last), [F.email]: email, [F.status]: 'New',
+          [F.name]: typedName, [F.lpName]: typedName, [F.email]: email, [F.status]: 'New',
           [F.source]: funnelSource(t),
           [F.campaign]: adCampaign(b.guide, t),
           [F.adset]: t.adset || undefined, [F.adId]: t.adId || undefined, [F.platform]: t.platform || undefined,
@@ -674,6 +684,8 @@ async function handler(req, res) {
           const storedConsent = current.fields && current.fields[F.consent];
           const typed = current.fields && current.fields[F.email];
           if (storedConsent) Object.assign(fields, typedEmailFields(storedConsent, typed, hit.fields && hit.fields[F.email]));
+          const typedName = current.fields && String(current.fields[F.name] || '').trim();
+          if (typedName) fields[F.lpName] = typedName;
           await write(hit.id, fields);
           // The step-1 record can't be deleted. Tick Duplicate so it is filtered out of calling.
           await write(session.id, { [F.duplicate]: true });

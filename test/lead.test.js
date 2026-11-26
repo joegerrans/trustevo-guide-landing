@@ -204,8 +204,13 @@ test('access start uses an email match and leaves name, source and campaign unto
   assert.equal(calls[0].formula.includes('{Phone}'), false);
   assert.equal(calls[0].formula.includes('Full Name'), false);
   const patch = calls.find((call) => call.method === 'PATCH');
-  assert.deepEqual(Object.keys(patch.body.fields), ['LP Consent', 'LP Email']);
+  assert.deepEqual(Object.keys(patch.body.fields), ['LP Consent', 'LP Email', 'LP Name']);
+  assert.equal(patch.body.fields['LP Name'], 'Pat Meta');
   assert.equal(patch.body.fields['LP Email'], "o'brien@example.com");
+  assert.equal(patch.body.fields['Full Name'], undefined);
+  assert.equal(patch.body.fields.Email, undefined);
+  assert.equal(patch.body.fields['Funnel Source'], undefined);
+  assert.equal(patch.body.fields['Campaign Name'], undefined);
   assert.match(patch.body.fields['LP Consent'], /guide-wtp\/access \| /);
   assert.match(patch.body.fields['LP Consent'], new RegExp(CONSENT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(patch.body.fields['LP Consent'], /\| typed email: o'brien@example.com$/);
@@ -249,7 +254,10 @@ test('access email match treats gmail and googlemail as the same address', async
   assert.equal(googlemail[0].formula.includes('IS_AFTER'), false);
   assert.match(googlemail[0].formula, /^OR\(/);
   const gmailPatch = googlemail.find((call) => call.method === 'PATCH');
-  assert.deepEqual(Object.keys(gmailPatch.body.fields), ['LP Consent']);
+  assert.deepEqual(Object.keys(gmailPatch.body.fields), ['LP Consent', 'LP Name']);
+  assert.equal(gmailPatch.body.fields['LP Name'], 'Jane Doe');
+  assert.equal(gmailPatch.body.fields['Full Name'], undefined);
+  assert.equal(gmailPatch.body.fields.Email, undefined);
   assert.equal(googlemail.some((call) => call.method === 'POST'), false);
 
   const gmail = installAirtable({
@@ -368,7 +376,10 @@ test('unmatched access records drop only the fixed test campaign labels', async 
     track: { campaign: 'WTP LP access test v1', adset: 'WTP LP access test v1 adset' }
   }));
   assert.equal(match.body.recordId, 'recMETA');
-  assert.deepEqual(Object.keys(matched.find((call) => call.method === 'PATCH').body.fields), ['LP Consent']);
+  const matchedPatch = matched.find((call) => call.method === 'PATCH');
+  assert.deepEqual(Object.keys(matchedPatch.body.fields), ['LP Consent', 'LP Name']);
+  assert.equal(matchedPatch.body.fields['LP Name'], 'Jane Doe');
+  assert.equal(matchedPatch.body.fields['Full Name'], undefined);
   assert.equal(matched.some((call) => call.method === 'POST'), false);
 });
 
@@ -397,6 +408,8 @@ test('direct ad route labels new Meta LP records with the guide and utm campaign
   assert.equal(res.body.sig, lead.sign('recNEW'));
   const created = calls.find((call) => call.method === 'POST').body.fields;
   assert.equal(created.Duplicate, undefined);
+  assert.equal(created['Full Name'], 'Jane Doe');
+  assert.equal(created['LP Name'], 'Jane Doe');
   assert.equal(created['Funnel Source'], 'Meta');
   assert.equal(created['Campaign Name'], '45C Direct | Launch');
   assert.equal(created['Meta Ad ID'], 'ad9');
@@ -484,6 +497,7 @@ test('a matched Meta phone is confirmed on that record, not the new access recor
   assert.match(confirmed.body.fields['LP Confirmed At'], /^\d{4}-\d{2}-\d{2}T/);
   assert.match(confirmed.body.fields['LP Consent'], new RegExp(CONSENT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.equal(confirmed.body.fields['LP Email'], 'anthonybetts246@outlook.com');
+  assert.equal(confirmed.body.fields['LP Name'], 'Jane Doe');
   for (const key of ['Full Name', 'Email', 'Funnel Source', 'Campaign Name', 'Phone']) {
     assert.equal(confirmed.body.fields[key], undefined, key);
   }
@@ -499,6 +513,8 @@ test('a matched Meta phone is confirmed on that record, not the new access recor
   const self = miss.find((call) => call.method === 'POST');
   assert.equal(self.body.fields['LP Confirmed'], true);
   assert.equal(self.body.fields['Confirmed Phone'], '+447759885561');
+  assert.equal(self.body.fields['Full Name'], 'Jane Doe');
+  assert.equal(self.body.fields['LP Name'], 'Jane Doe');
   assert.equal(miss.filter((call) => call.method === 'POST').length, 1);
 });
 
@@ -536,6 +552,7 @@ test('a new access lead adopts a recent Meta phone match and the next step uses 
   assert.equal(confirmed.body.fields['Confirmed Phone'], '+447700900123');
   assert.equal(confirmed.body.fields['LP Confirmed'], true);
   assert.equal(confirmed.body.fields['LP Email'], 'jane@example.com');
+  assert.equal(confirmed.body.fields['LP Name'], 'Jane Doe');
   assert.match(confirmed.body.fields['LP Consent'], /guide-wtp\/access/);
   for (const key of ['Full Name', 'Email', 'Funnel Source', 'Campaign Name', 'Lead Status', 'Phone']) {
     assert.equal(confirmed.body.fields[key], undefined, key);
@@ -568,6 +585,9 @@ test('an access start with no email match links an exact-name Meta lead', async 
   assert.match(nameGets[0].formula, /='jane doe'/);
   const linked = calls.find((call) => call.method === 'PATCH');
   assert.equal(linked.recordId, 'recNAME');
+  assert.equal(linked.body.fields['LP Name'], 'jane DOE');
+  assert.equal(linked.body.fields['Full Name'], undefined);
+  assert.equal(linked.body.fields.Email, undefined);
   assert.equal(linked.body.fields['LP Email'], 'jane@example.com');
   assert.match(linked.body.fields['LP Consent'], /typed email: jane@example.com$/);
   const phone = await post({
@@ -578,6 +598,8 @@ test('an access start with no email match links an exact-name Meta lead', async 
   const confirmed = calls.find((call) => call.method === 'PATCH' && call.body.fields['Confirmed Phone']);
   assert.equal(confirmed.recordId, 'recNAME');
   assert.equal(confirmed.body.fields['Confirmed Phone'], '+447700900123');
+  assert.equal(confirmed.body.fields['LP Name'], undefined);
+  assert.equal(confirmed.body.fields['Full Name'], undefined);
   assert.equal(calls.filter((call) => call.formula && call.formula.includes('{Full Name}')).length, 1);
 });
 
@@ -628,6 +650,12 @@ test('an email match is not merged again by phone, and a missing notes field doe
   assert.equal(moved.statusCode, 200);
   assert.equal(moved.body.ok, true);
   assert.equal(moved.body.recordId, 'recPHONE');
+  const hitPatch = mergeCalls.find((call) => call.method === 'PATCH' && call.recordId === 'recPHONE');
+  assert.equal(hitPatch.body.fields['LP Name'], 'Jane Doe');
+  assert.equal(hitPatch.body.fields['Confirmed Phone'], '+447700900123');
+  for (const key of ['Full Name', 'Email', 'Phone', 'Funnel Source', 'Campaign Name', 'Lead Status']) {
+    assert.equal(hitPatch.body.fields[key], undefined, key);
+  }
   const step1Writes = mergeCalls.filter((call) => call.method === 'PATCH' && call.recordId === 'recNEW');
   assert.deepEqual(step1Writes[0].body.fields, { Duplicate: true });
   const noteAttempts = step1Writes.slice(1);
@@ -637,6 +665,119 @@ test('an email match is not merged again by phone, and a missing notes field doe
     assert.equal(Object.keys(attempt.body.fields).length, 1);
   }
   assert.equal(mergeCalls.some((call) => call.method === 'DELETE'), false);
+
+  const blankCalls = installAirtable({
+    phoneRecords: [{ id: 'recPHONE', fields: { Phone: '+447700900123', 'Full Name': 'Existing Meta' } }],
+    recordFields: { recPAD: { 'Full Name': '  Ada Lovelace  ', 'LP Consent': 'stored consent' } }
+  });
+  const padded = await post({
+    action: 'phone', route: 'access', guide: 'wtp', phone: '07700900123',
+    recordId: 'recPAD', sig: lead.signNew('recPAD')
+  });
+  assert.equal(padded.body.recordId, 'recPHONE');
+  const paddedHit = blankCalls.find((call) => call.method === 'PATCH' && call.recordId === 'recPHONE');
+  assert.equal(paddedHit.body.fields['LP Name'], 'Ada Lovelace');
+  assert.equal(paddedHit.body.fields['Full Name'], undefined);
+
+  const noNameCalls = installAirtable({
+    phoneRecords: [{ id: 'recPHONE', fields: { Phone: '+447700900123', 'Full Name': 'Existing Meta' } }],
+    recordFields: { recNONAME: { 'LP Consent': 'stored consent' } }
+  });
+  const noName = await post({
+    action: 'phone', route: 'access', guide: 'wtp', phone: '07700900123',
+    recordId: 'recNONAME', sig: lead.signNew('recNONAME')
+  });
+  assert.equal(noName.body.ok, true);
+  const noNameHit = noNameCalls.find((call) => call.method === 'PATCH' && call.recordId === 'recPHONE');
+  assert.equal(noNameHit.body.fields['LP Name'], undefined);
+  assert.equal(noNameHit.body.fields['Full Name'], undefined);
+});
+
+test('a missing LP Name field is dropped and the lead still saves', async () => {
+  function unknownLpName(fields) {
+    return fields && Object.prototype.hasOwnProperty.call(fields, 'LP Name');
+  }
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    const call = parseCall(url, init);
+    calls.push(call);
+    const fields = call.body && call.body.fields;
+    if (call.method === 'GET' && call.formula) {
+      const records = call.formula.includes('{Email}')
+        ? [{ id: 'recMETA', fields: { Email: 'jane@example.com', 'Full Name': 'Keep Me', 'Funnel Source': 'Meta', 'Campaign Name': 'Ad Name' } }]
+        : [];
+      return { ok: true, status: 200, json: async () => ({ records }) };
+    }
+    if ((call.method === 'PATCH' || call.method === 'POST') && unknownLpName(fields)) {
+      return {
+        ok: false,
+        status: 422,
+        json: async () => ({ error: { type: 'UNKNOWN_FIELD_NAME', message: 'Unknown field name: "LP Name"' } })
+      };
+    }
+    if (call.method === 'PATCH') return { ok: true, status: 200, json: async () => ({ id: call.recordId, fields }) };
+    if (call.method === 'POST') return { ok: true, status: 200, json: async () => ({ id: 'recNEW', fields }) };
+    throw new Error(`unexpected ${call.method} ${call.url}`);
+  };
+
+  const matched = await post(startBody({ first: 'Pat', last: 'Typed' }));
+  assert.equal(matched.body.ok, true);
+  assert.equal(matched.body.recordId, 'recMETA');
+  const patches = calls.filter((call) => call.method === 'PATCH');
+  assert.equal(patches.length, 2);
+  assert.equal(patches[0].body.fields['LP Name'], 'Pat Typed');
+  assert.equal(patches[1].body.fields['LP Name'], undefined);
+  assert.match(patches[1].body.fields['LP Consent'], /guide-wtp\/access/);
+  for (const key of ['Full Name', 'Email', 'Funnel Source', 'Campaign Name']) {
+    assert.equal(patches[1].body.fields[key], undefined, key);
+  }
+
+  calls.length = 0;
+  const created = await post(startBody({ route: 'ad', email: 'fresh@example.com', first: 'Ada', last: 'Lovelace' }));
+  assert.equal(created.body.ok, true);
+  assert.equal(created.body.recordId, 'recNEW');
+  const posts = calls.filter((call) => call.method === 'POST');
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0].body.fields['Full Name'], 'Ada Lovelace');
+  assert.equal(posts[0].body.fields['LP Name'], 'Ada Lovelace');
+  assert.equal(posts[1].body.fields['LP Name'], undefined);
+  assert.equal(posts[1].body.fields['Full Name'], 'Ada Lovelace');
+  assert.equal(posts[1].body.fields.Email, 'fresh@example.com');
+  assert.equal(posts[1].body.fields['Lead Status'], 'New');
+
+  calls.length = 0;
+  global.fetch = async (url, init = {}) => {
+    const call = parseCall(url, init);
+    calls.push(call);
+    const fields = call.body && call.body.fields;
+    if (call.method === 'GET') return { ok: true, status: 200, json: async () => ({ records: [] }) };
+    if (call.method === 'POST' && unknownLpName(fields)) {
+      return {
+        ok: false,
+        status: 422,
+        json: async () => ({ error: { type: 'UNKNOWN_FIELD_NAME', message: 'Unknown field name: "LP Name"' } })
+      };
+    }
+    if (call.method === 'POST') return { ok: true, status: 200, json: async () => ({ id: 'recNEW', fields }) };
+    throw new Error(`unexpected ${call.method} ${call.url}`);
+  };
+  const start = await post(startBody({ email: 'newperson@example.com', first: 'New', last: 'Person' }));
+  assert.equal(start.body.recordId, null);
+  const phone = await post({
+    action: 'phone', route: 'access', guide: 'wtp', phone: '07700900123',
+    recordId: start.body.recordId, sig: start.body.sig
+  });
+  assert.equal(phone.body.ok, true);
+  assert.equal(phone.body.recordId, 'recNEW');
+  const accessPosts = calls.filter((call) => call.method === 'POST');
+  assert.equal(accessPosts.length, 2);
+  assert.equal(accessPosts[0].body.fields['Full Name'], 'New Person');
+  assert.equal(accessPosts[0].body.fields['LP Name'], 'New Person');
+  assert.equal(accessPosts[1].body.fields['LP Name'], undefined);
+  assert.equal(accessPosts[1].body.fields['Full Name'], 'New Person');
+  assert.equal(accessPosts[1].body.fields.Email, 'newperson@example.com');
+  assert.equal(accessPosts[1].body.fields['Confirmed Phone'], '+447700900123');
+  assert.equal(accessPosts[1].body.fields['Lead Status'], 'New');
 });
 
 test('invalid numbers and bad sessions do not write', async () => {
@@ -908,6 +1049,7 @@ test('a return visit hours later updates the lead matched by LP Email', async ()
   assert.equal(calls[0].formula.includes('Date Captured'), false);
   const patch = calls.find((call) => call.method === 'PATCH' && call.recordId === 'recRACHAEL');
   assert.equal(patch.body.fields['LP Email'], 'rachelb3630@googlemail.com');
+  assert.equal(patch.body.fields['LP Name'], 'Rachael Brown');
   for (const key of ['Email', 'Full Name', 'Funnel Source', 'Campaign Name', 'Meta Ad ID']) {
     assert.equal(patch.body.fields[key], undefined, key);
   }
@@ -947,6 +1089,7 @@ test('the same phone with a new email updates the existing lead', async () => {
   assert.equal(patch.body.fields['LP Confirmed'], true);
   assert.equal(patch.body.fields['LP Email'], 'new.person@example.com');
   assert.match(patch.body.fields['LP Consent'], /typed email: new\.person@example.com$/);
+  assert.equal(patch.body.fields['LP Name'], 'Someone Else');
   for (const key of ['Email', 'Full Name', 'Funnel Source', 'Campaign Name', 'Meta Ad ID', 'Phone', 'Lead Status']) {
     assert.equal(patch.body.fields[key], undefined, key);
   }
@@ -968,7 +1111,9 @@ test('the same phone with a new email updates the existing lead', async () => {
   assert.equal(confirmedOnly.some((call) => call.method === 'POST'), false);
   const confirmedPatch = confirmedOnly.find((call) => call.method === 'PATCH');
   assert.equal(confirmedPatch.body.fields['LP Email'], 'another@example.com');
+  assert.equal(confirmedPatch.body.fields['LP Name'], 'Ann Other');
   assert.equal(confirmedPatch.body.fields.Email, undefined);
+  assert.equal(confirmedPatch.body.fields['Full Name'], undefined);
   assert.equal(confirmedPatch.body.fields['Campaign Name'], undefined);
 });
 
@@ -986,6 +1131,7 @@ test('a brand-new person creates one record that includes the phone', async () =
   assert.equal(posts.length, 1);
   const created = posts[0].body.fields;
   assert.equal(created['Full Name'], 'Jane Doe');
+  assert.equal(created['LP Name'], 'Jane Doe');
   assert.equal(created.Email, 'jane@example.com');
   assert.equal(created['Lead Status'], 'New');
   assert.equal(created['Confirmed Phone'], '+447700900123');
@@ -1024,6 +1170,7 @@ test('an email typed in the surname box still matches the lead', async () => {
   const patch = calls.find((call) => call.method === 'PATCH');
   assert.equal(patch.recordId, 'recSURNAME');
   assert.equal(patch.body.fields['LP Email'], 'typed@example.com');
+  assert.equal(patch.body.fields['LP Name'], 'Jane Doe@gmail.com');
   assert.equal(patch.body.fields['Confirmed Phone'], '+447700900123');
   for (const key of ['Email', 'Full Name', 'Funnel Source', 'Campaign Name']) {
     assert.equal(patch.body.fields[key], undefined, key);
@@ -1136,6 +1283,7 @@ test('WTP writes stay byte-identical for the same inputs', async () => {
   assert.equal(ad.body.ok, true);
   assert.deepEqual(freezeTimes(adCalls.find((call) => call.method === 'POST').body.fields), {
     'Full Name': 'Jane Doe',
+    'LP Name': 'Jane Doe',
     Email: 'jane@example.com',
     'Lead Status': 'New',
     'Funnel Source': 'Meta',
@@ -1153,6 +1301,7 @@ test('WTP writes stay byte-identical for the same inputs', async () => {
   assert.equal(phone.body.recordId, 'recNEW');
   assert.deepEqual(freezeTimes(accessCalls.find((call) => call.method === 'POST').body.fields), {
     'Full Name': 'Jane Doe',
+    'LP Name': 'Jane Doe',
     Email: 'jane@example.com',
     'Lead Status': 'New',
     'Campaign Name': 'Landing Page - The Wealth Turning Point',
